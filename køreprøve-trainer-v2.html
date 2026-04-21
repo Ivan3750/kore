@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Køreprøve Trainer</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Inter:wght@300;400;500;600&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#0a0c10;
+  --s1:#10131a;
+  --s2:#161b26;
+  --s3:#1e2433;
+  --border:#252d40;
+  --border2:#2e3850;
+  --acc:#e8ff3e;
+  --acc2:#38bdf8;
+  --acc3:#fb923c;
+  --red:#f87171;
+  --green:#4ade80;
+  --text:#dde4f0;
+  --muted:#5a6480;
+  --muted2:#8491b0;
+  --r:14px;
+}
+
+body{
+  font-family:'Inter',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* Noise texture overlay */
+body::after{
+  content:'';
+  position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:999;opacity:.6;
+}
+
+/* Glow blobs */
+body::before{
+  content:'';
+  position:fixed;
+  width:600px;height:600px;
+  background:radial-gradient(circle,rgba(232,255,62,0.04) 0%,transparent 70%);
+  top:-200px;left:-200px;
+  pointer-events:none;
+}
+
+.wrap{
+  max-width:720px;
+  margin:0 auto;
+  padding:28px 18px 100px;
+  position:relative;z-index:1;
+}
+
+/* ── HEADER ── */
+.hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:36px;
+  padding-bottom:20px;
+  border-bottom:1px solid var(--border);
+}
+.hdr-left{display:flex;align-items:center;gap:14px}
+.logo{
+  width:44px;height:44px;
+  background:var(--acc);
+  border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;flex-shrink:0;
+  box-shadow:0 0 24px rgba(232,255,62,0.3);
+}
+.hdr h1{
+  font-family:'Syne',sans-serif;
+  font-size:16px;font-weight:800;
+  color:var(--acc);letter-spacing:-.01em;
+}
+.hdr p{font-size:11px;color:var(--muted2);margin-top:2px}
+.badge{
+  font-size:10px;font-weight:600;
+  letter-spacing:.08em;text-transform:uppercase;
+  padding:5px 10px;border-radius:99px;
+  background:rgba(56,189,248,0.1);
+  border:1px solid rgba(56,189,248,0.25);
+  color:var(--acc2);
+}
+
+/* ── MODE BAR ── */
+.mode-bar{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:6px;margin-bottom:24px;
+  background:var(--s1);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  padding:5px;
+}
+.mb{
+  padding:10px 8px;
+  border:none;background:transparent;
+  color:var(--muted2);
+  font-family:'Inter',sans-serif;font-size:13px;font-weight:500;
+  border-radius:10px;cursor:pointer;
+  transition:all .2s;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.mb.active{background:var(--acc);color:#000;font-weight:700}
+.mb:not(.active):hover{background:var(--s3);color:var(--text)}
+
+/* ── DIFFICULTY BAR ── */
+.diff-bar{
+  display:flex;gap:6px;margin-bottom:22px;
+  align-items:center;
+}
+.diff-label{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:.06em;text-transform:uppercase;margin-right:4px}
+.db{
+  padding:6px 14px;
+  border:1px solid var(--border2);
+  background:transparent;
+  color:var(--muted2);
+  font-family:'Inter',sans-serif;font-size:12px;font-weight:600;
+  border-radius:99px;cursor:pointer;
+  transition:all .15s;
+}
+.db.active-easy{background:rgba(74,222,128,0.12);border-color:var(--green);color:var(--green)}
+.db.active-medium{background:rgba(251,146,60,0.12);border-color:var(--acc3);color:var(--acc3)}
+.db.active-hard{background:rgba(248,113,113,0.12);border-color:var(--red);color:var(--red)}
+.db.active-all{background:rgba(56,189,248,0.12);border-color:var(--acc2);color:var(--acc2)}
+
+/* ── PROGRESS ── */
+.prog-row{
+  display:flex;align-items:center;gap:12px;
+  margin-bottom:18px;
+}
+.prog-track{flex:1;height:3px;background:var(--border);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;background:var(--acc);border-radius:99px;transition:width .4s ease}
+.prog-lbl{font-size:11px;color:var(--muted2);font-weight:600;white-space:nowrap;min-width:40px;text-align:right}
+
+/* ── FLASHCARD ── */
+.card-scene{perspective:1400px;margin-bottom:18px;cursor:pointer}
+.card-body{
+  position:relative;
+  transform-style:preserve-3d;
+  transition:transform .6s cubic-bezier(.4,0,.2,1);
+  min-height:300px;
+}
+.card-scene.flipped .card-body{transform:rotateY(180deg)}
+
+.face{
+  position:absolute;inset:0;
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  border-radius:var(--r);
+  padding:28px 26px;
+  display:flex;flex-direction:column;
+  border:1px solid var(--border);
+}
+.front{
+  background:var(--s2);
+  justify-content:space-between;
+}
+.back{
+  background:linear-gradient(145deg,#131824 0%,#0f1420 100%);
+  border-color:var(--acc);
+  transform:rotateY(180deg);
+  overflow-y:auto;
+}
+
+/* Card front */
+.card-tag-row{display:flex;align-items:center;gap:8px;margin-bottom:18px}
+.card-tag{
+  font-size:10px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;
+  padding:4px 10px;border-radius:6px;
+  background:rgba(232,255,62,0.1);
+  border:1px solid rgba(232,255,62,0.2);
+  color:var(--acc);
+}
+.diff-dot{
+  width:8px;height:8px;border-radius:50%;flex-shrink:0;
+}
+.diff-dot.easy{background:var(--green)}
+.diff-dot.medium{background:var(--acc3)}
+.diff-dot.hard{background:var(--red)}
+
+.card-dk{
+  font-family:'Syne',sans-serif;
+  font-size:22px;font-weight:700;
+  line-height:1.3;color:#fff;
+  flex:1;display:flex;align-items:center;
+}
+.card-flip-hint{
+  display:flex;align-items:center;gap:8px;
+  font-size:11px;color:var(--muted);
+  margin-top:18px;
+  padding-top:16px;
+  border-top:1px solid var(--border);
+}
+.hint-icon{
+  width:20px;height:20px;
+  border:1.5px solid var(--border2);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;font-size:9px;color:var(--muted2);
+}
+
+/* Card back */
+.back-chip{
+  font-size:10px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;
+  color:var(--acc);margin-bottom:10px;
+  display:flex;align-items:center;gap:6px;
+}
+.back-chip::before{content:'';width:16px;height:1px;background:var(--acc)}
+
+.dk-section{
+  background:rgba(255,255,255,0.03);
+  border:1px solid var(--border2);
+  border-radius:10px;
+  padding:14px 16px;
+  margin-bottom:14px;
+}
+.dk-section-lbl{font-size:10px;color:var(--muted);font-weight:600;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px}
+.dk-text{font-size:14px;line-height:1.65;color:var(--text)}
+.dk-text strong{color:#fff;font-weight:600}
+
+.uk-section{
+  background:rgba(56,189,248,0.05);
+  border:1px solid rgba(56,189,248,0.15);
+  border-radius:10px;
+  padding:14px 16px;
+  margin-bottom:12px;
+}
+.uk-section-lbl{font-size:10px;color:var(--acc2);font-weight:600;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px}
+.uk-text{font-size:13px;line-height:1.65;color:#a8c4dc}
+.uk-text strong{color:var(--acc2)}
+
+.tip-section{
+  background:rgba(251,146,60,0.07);
+  border:1px solid rgba(251,146,60,0.2);
+  border-radius:8px;
+  padding:10px 14px;
+  font-size:12px;color:#fdba74;
+  line-height:1.55;
+}
+.tip-section::before{content:'💡 '}
+
+/* ── NAV ── */
+.nav{display:flex;gap:8px;margin-bottom:14px}
+.nbtn{
+  flex:1;padding:13px;
+  border:1px solid var(--border2);background:var(--s1);
+  color:var(--text);
+  font-family:'Inter',sans-serif;font-size:13px;font-weight:600;
+  border-radius:10px;cursor:pointer;
+  transition:all .15s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.nbtn:hover{background:var(--s3);border-color:var(--acc);color:var(--acc)}
+.nbtn.acc{background:var(--acc);color:#000;border-color:var(--acc)}
+.nbtn.acc:hover{background:#d4e832}
+
+/* ── QUIZ ── */
+.quiz-hdr{
+  background:var(--s2);border:1px solid var(--border);
+  border-radius:var(--r);padding:22px 24px;
+  margin-bottom:14px;
+}
+.quiz-hdr h2{
+  font-family:'Syne',sans-serif;font-size:18px;font-weight:700;
+  color:#fff;line-height:1.4;margin-bottom:6px;
+}
+.quiz-hdr .sub{font-size:12px;color:var(--muted2)}
+.quiz-hdr .uk-q{
+  font-size:13px;color:#7ea8c4;
+  margin-top:10px;padding-top:10px;
+  border-top:1px solid var(--border);
+  line-height:1.5;
+  font-style:italic;
+}
+
+.opts{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.opt{
+  padding:14px 18px;
+  border:1px solid var(--border2);background:var(--s1);
+  color:var(--text);
+  font-family:'Inter',sans-serif;font-size:13px;
+  border-radius:10px;cursor:pointer;
+  transition:all .15s;text-align:left;line-height:1.5;
+  display:flex;align-items:flex-start;gap:12px;
+}
+.opt-letter{
+  width:22px;height:22px;flex-shrink:0;
+  background:var(--border);border-radius:6px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:var(--muted2);
+  margin-top:1px;
+}
+.opt:hover:not(:disabled){border-color:var(--acc2);background:rgba(56,189,248,0.06)}
+.opt.correct{background:rgba(74,222,128,0.1);border-color:var(--green);color:var(--green)}
+.opt.correct .opt-letter{background:var(--green);color:#000}
+.opt.wrong{background:rgba(248,113,113,0.1);border-color:var(--red);color:var(--red)}
+.opt.wrong .opt-letter{background:var(--red);color:#000}
+
+.q-result{
+  padding:14px 16px;border-radius:10px;
+  font-size:13px;font-weight:500;line-height:1.6;
+  margin-bottom:14px;display:none;
+}
+.q-result.show{display:block}
+.q-result.ok{background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.2);color:#86efac}
+.q-result.fail{background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.2);color:#fca5a5}
+
+/* score pills */
+.score-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.spill{
+  padding:6px 14px;border-radius:99px;
+  font-size:12px;font-weight:700;
+}
+.spill.r{background:rgba(74,222,128,0.1);color:var(--green);border:1px solid rgba(74,222,128,0.2)}
+.spill.w{background:rgba(248,113,113,0.1);color:var(--red);border:1px solid rgba(248,113,113,0.2)}
+.spill.t{background:rgba(232,255,62,0.08);color:var(--acc);border:1px solid rgba(232,255,62,0.15)}
+.spill.d{
+  padding:6px 14px;border-radius:99px;
+  font-size:12px;font-weight:600;
+  background:var(--s2);border:1px solid var(--border2);color:var(--muted2);
+}
+
+/* ── ALL TOPICS ── */
+.topic-grid{display:flex;flex-direction:column;gap:8px}
+.ti{
+  background:var(--s2);border:1px solid var(--border);
+  border-radius:12px;padding:15px 18px;
+  cursor:pointer;transition:all .15s;
+  display:flex;align-items:flex-start;gap:14px;
+}
+.ti:hover{border-color:var(--acc);background:var(--s3)}
+.ti-icon{font-size:20px;flex-shrink:0;margin-top:1px}
+.ti-body h3{
+  font-family:'Syne',sans-serif;font-size:13px;font-weight:700;
+  color:var(--acc);margin-bottom:3px;
+}
+.ti-body .dk-p{font-size:13px;color:var(--text);margin-bottom:2px}
+.ti-body .uk-p{font-size:11px;color:var(--muted2)}
+.ti-diff{
+  margin-left:auto;flex-shrink:0;
+  font-size:10px;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;
+  padding:3px 8px;border-radius:99px;
+}
+.ti-diff.easy{background:rgba(74,222,128,0.1);color:var(--green)}
+.ti-diff.medium{background:rgba(251,146,60,0.1);color:var(--acc3)}
+.ti-diff.hard{background:rgba(248,113,113,0.1);color:var(--red)}
+
+.empty-msg{
+  text-align:center;padding:40px 20px;
+  color:var(--muted2);font-size:14px;
+}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="hdr">
+    <div class="hdr-left">
+      <div class="logo">🚗</div>
+      <div>
+        <h1>Køreprøve Trainer</h1>
+        <p>Teknisk gennemgang · Prøveforberedelse</p>
+      </div>
+    </div>
+    <div class="badge">DA + UA</div>
+  </div>
+
+  <!-- MODE BAR -->
+  <div class="mode-bar">
+    <button class="mb active" onclick="setMode('flash')">📚 Kort</button>
+    <button class="mb" onclick="setMode('quiz')">🧠 Quiz</button>
+    <button class="mb" onclick="setMode('all')">📋 Alle emner</button>
+  </div>
+
+  <!-- DIFFICULTY -->
+  <div class="diff-bar">
+    <span class="diff-label">Sværhed:</span>
+    <button class="db active-all" onclick="setDiff('all')">Alle</button>
+    <button class="db" onclick="setDiff('easy')">🟢 Let</button>
+    <button class="db" onclick="setDiff('medium')">🟠 Mellem</button>
+    <button class="db" onclick="setDiff('hard')">🔴 Svær</button>
+  </div>
+
+  <!-- FLASH MODE -->
+  <div id="flash-mode">
+    <div class="prog-row">
+      <div class="prog-track"><div class="prog-fill" id="pf"></div></div>
+      <div class="prog-lbl" id="pl">1 / 18</div>
+    </div>
+
+    <div class="card-scene" id="cs" onclick="flipCard()">
+      <div class="card-body" id="cb">
+        <div class="face front">
+          <div>
+            <div class="card-tag-row">
+              <div class="card-tag" id="f-tag"></div>
+              <div class="diff-dot" id="f-dot"></div>
+            </div>
+            <div class="card-dk" id="f-dk"></div>
+          </div>
+          <div class="card-flip-hint">
+            <div class="hint-icon">↔</div>
+            Klik for at se svar + ukrainsk forklaring
+          </div>
+        </div>
+        <div class="face back" id="back-face">
+          <div class="back-chip">Svar</div>
+          <div class="dk-section">
+            <div class="dk-section-lbl">🇩🇰 Dansk forklaring</div>
+            <div class="dk-text" id="b-dk"></div>
+          </div>
+          <div class="uk-section">
+            <div class="uk-section-lbl">🇺🇦 Українське пояснення</div>
+            <div class="uk-text" id="b-uk"></div>
+          </div>
+          <div class="tip-section hidden" id="b-tip"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav">
+      <button class="nbtn" onclick="nav(-1)">← Tilbage</button>
+      <button class="nbtn acc" onclick="nav(1)">Næste →</button>
+    </div>
+    <div style="text-align:center;font-size:11px;color:var(--muted)">
+      Du kan også trykke ← → på tastaturet
+    </div>
+  </div>
+
+  <!-- QUIZ MODE -->
+  <div id="quiz-mode" class="hidden">
+    <div class="score-row">
+      <span class="spill r" id="qr">✓ 0</span>
+      <span class="spill w" id="qw">✗ 0</span>
+      <span class="spill t" id="qt">af 0</span>
+      <span class="spill d" id="qd">Sværhed: Alle</span>
+    </div>
+
+    <div class="quiz-hdr">
+      <h2 id="qq"></h2>
+      <div class="sub" id="qs"></div>
+      <div class="uk-q hidden" id="quk"></div>
+    </div>
+
+    <div class="opts" id="qopts"></div>
+    <div class="q-result" id="qres"></div>
+
+    <div class="nav">
+      <button class="nbtn hidden" id="qnext" onclick="nextQuiz()">Næste spørgsmål →</button>
+      <button class="nbtn" onclick="restartQuiz()">↺ Genstart</button>
+    </div>
+  </div>
+
+  <!-- ALL MODE -->
+  <div id="all-mode" class="hidden">
+    <div class="topic-grid" id="tg"></div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const cards = [
+  {
+    tag:"🛑 Bremsepedal", diff:"easy",
+    dk_q:"Hvad tjekker du på bremsepedalen?",
+    uk_q:"Що перевіряєш на гальмівній педалі?",
+    dk_a:"Pedalen skal have <strong>1 cm frigang</strong> og må max trædes <strong>halvt i bund</strong> — der skal den føles fast. Vacuumforstærkede bremser: pump pedalen <strong>2–3 gange</strong> med slukket motor, start motoren — pedalen skal synke lidt. Håndbremsen skal holde bilen på hældende grund.",
+    uk_a:"Педаль повинна мати <strong>1 см вільного ходу</strong> і натискатися максимум до <strong>половини</strong> — там повинна стати твердою. Вакуумний підсилювач: натисни <strong>2–3 рази</strong> при вимкненому двигуні, запусти — педаль трохи опуститься. Ручне гальмо тримає машину на схилі.",
+    tip:"Tip: pump pedalen 2–3 gange slukket → start motor → pedalen synker = OK ✅"
+  },
+  {
+    tag:"🛑 Bremsevæske", diff:"easy",
+    dk_q:"Hvad tjekker du på bremsevæsken?",
+    uk_q:"Що перевіряєш у гальмівній рідині?",
+    dk_a:"Væsken skal være <strong>mellem min og max</strong> på beholderen. Hvis niveauet er lavt, tænder en <strong>kontrollampe</strong> på instrumentbrættet.",
+    uk_a:"Рівень рідини повинен бути <strong>між мін і макс</strong> на бачку. Якщо рівень низький — загоряється <strong>контрольна лампа</strong> на панелі приладів.",
+    tip:null
+  },
+  {
+    tag:"🔧 Styretøj / Ratslør", diff:"medium",
+    dk_q:"Hvordan tjekker du for ratslør?",
+    uk_q:"Як перевіряєш люфт керма?",
+    dk_a:"Start motoren. Drej rattet lidt til begge sider og <strong>kig på forhjulene</strong>. Hjulene skal bevæge sig <strong>med det samme</strong> — ingen forsinkelse. Er der forsinkelse, er der ratslør.",
+    uk_a:"Запускаєш двигун. Повертаєш кермо в обидва боки і <strong>дивишся на передні колеса</strong>. Вони повинні рухатися <strong>одразу</strong> — жодної затримки. Є затримка = є люфт.",
+    tip:"Tip: Se på hjulene — ikke på rattet. Det er nemmere at spotte forsinkelse."
+  },
+  {
+    tag:"🔧 Servovæske", diff:"easy",
+    dk_q:"Hvad tjekker du på servovæsken?",
+    uk_q:"Що перевіряєш у рідині гідропідсилювача?",
+    dk_a:"Væsken skal være <strong>mellem min og max</strong>. Hvis niveauet er lavt, tænder en <strong>kontrollampe</strong>.",
+    uk_a:"Рівень рідини повинен бути <strong>між мін і макс</strong>. Якщо рівень низький — загоряється <strong>контрольна лампа</strong>.",
+    tip:null
+  },
+  {
+    tag:"🚦 Nærlys", diff:"hard",
+    dk_q:"Hvad skal du vide om nærlys?",
+    uk_q:"Що повинен знати про ближнє світло?",
+    dk_a:"<strong>2 nærlygter</strong>. De oplyser vejen <strong>30 meter</strong> frem. Må ikke blænde — lyser <strong>1% nedad</strong> (ca. 1 cm pr. meter). Lyset er <strong>asymmetrisk</strong> — lyser mere til højre.",
+    uk_a:"<strong>2 фари</strong> ближнього світла. Освітлюють дорогу на <strong>30 метрів</strong> вперед. Не засліплюють — опускаються на <strong>1% вниз</strong> (~1 см на метр). Промінь <strong>асиметричний</strong> — правіше освітлює більше.",
+    tip:"Tip: Asymmetrisk = venstre side kortere lys (mod trafik), højre side længere (mod vejkant/cyklister)"
+  },
+  {
+    tag:"🚦 Fjernlys", diff:"easy",
+    dk_q:"Hvad skal du vide om fjernlys?",
+    uk_q:"Що повинен знати про дальнє світло?",
+    dk_a:"<strong>2 fjernlygter</strong>. De oplyser vejen <strong>100 meter</strong> frem.",
+    uk_a:"<strong>2 фари</strong> дальнього світла. Освітлюють дорогу на <strong>100 метрів</strong> вперед.",
+    tip:null
+  },
+  {
+    tag:"🚦 Positionslys & Baglys", diff:"easy",
+    dk_q:"Hvad skal du vide om positionslys og baglys?",
+    uk_q:"Що знати про габаритні та задні ліхтарі?",
+    dk_a:"<strong>2 positionslys</strong> foran og <strong>2 baglygter</strong> bagpå. Begge skal kunne ses på <strong>300 meters</strong> afstand.",
+    uk_a:"<strong>2 габаритних</strong> спереду і <strong>2 задніх ліхтарі</strong> ззаду. Обидва повинні бути видні на <strong>300 метрів</strong>.",
+    tip:null
+  },
+  {
+    tag:"🔴 Stoplygter", diff:"medium",
+    dk_q:"Hvad skal du vide om stoplygter?",
+    uk_q:"Що знати про стоп-сигнали?",
+    dk_a:"Der skal være <strong>3 stoplygter</strong>. De lyser <strong>væsentligt stærkere</strong> end baglygterne. Tændes når man trykker på bremsen.",
+    uk_a:"Повинно бути <strong>3 стоп-сигнали</strong>. Вони <strong>значно яскравіші</strong> за задні ліхтарі. Вмикаються при натисканні на гальмо.",
+    tip:null
+  },
+  {
+    tag:"🪪 Nummerpladelys & Reflekser", diff:"medium",
+    dk_q:"Hvad tjekker du ved nummerpladelys og reflekser?",
+    uk_q:"Що перевіряєш у підсвітці номера та відбивачів?",
+    dk_a:"Nummerpladelyset skal være <strong>hvidt</strong> og nummerplade skal kunne læses på <strong>20 meters</strong> afstand. Bagpå skal der være <strong>2 røde reflekser</strong> — de skal være godkendte og <strong>ikke trekantede</strong>.",
+    uk_a:"Підсвітка номера — <strong>біле світло</strong>, номер читається на <strong>20 метрів</strong>. Ззаду — <strong>2 червоних відбивача</strong>: затверджені, <strong>не трикутні</strong>.",
+    tip:null
+  },
+  {
+    tag:"🔆 Blinklys", diff:"medium",
+    dk_q:"Hvad tjekker du på blinklysene?",
+    uk_q:"Що перевіряєш у поворотників?",
+    dk_a:"Der skal være <strong>6 blinklys</strong> i alt. De skal være <strong>gule</strong> og tydelige at se i sollys. De blinker <strong>60–120 gange i minuttet</strong>.",
+    uk_a:"Всього <strong>6 поворотників</strong>. Вони повинні бути <strong>жовтими</strong> і добре видні на сонці. Мигають <strong>60–120 разів на хвилину</strong>.",
+    tip:null
+  },
+  {
+    tag:"🚨 Havariblink", diff:"medium",
+    dk_q:"Hvad tjekker du ved havariblink?",
+    uk_q:"Що перевіряєш у аварійній сигналізації?",
+    dk_a:"Når du tænder havariblink, skal <strong>alle 6 blinklys</strong> blinke på <strong>samme tid</strong>. Du skal kunne <strong>udpege knappen</strong> til havariblink under prøven.",
+    uk_a:"При вмиканні аварійки <strong>всі 6 поворотників</strong> повинні блимати <strong>одночасно</strong>. Під час іспиту потрібно <strong>вказати кнопку</strong> аварійної сигналізації.",
+    tip:"Tip: Find knappen inden prøven — typisk en stor rød/orange knap midt på rattet eller dashboardet"
+  },
+  {
+    tag:"🔩 Dæk & Fælge", diff:"medium",
+    dk_q:"Hvad tjekker du på dæk og fælge?",
+    uk_q:"Що перевіряєш у шинах та дисках?",
+    dk_a:"Mindst <strong>1,6 mm mønster</strong> — ses ved slidindikatorer i dækket. <strong>Samme type dæk</strong> på alle 4 hjul. Dæktryk skal passe til bilen. Retningsbestemte dæk skal sidde <strong>rigtigt monteret</strong>. Ingen skader på dæk eller fælge.",
+    uk_a:"Мінімум <strong>1,6 мм протектора</strong> — видно по індикаторах зносу. <strong>Однаковий тип</strong> шин на 4 колесах. Тиск відповідно до машини. Напрямні шини — правильна установка. Без пошкоджень шин і дисків.",
+    tip:"Tip: Slidindikator = lille forhøjning i dækmønsteret. Niveau med den = skift dæk!"
+  },
+  {
+    tag:"🔩 Støddæmpere", diff:"hard",
+    dk_q:"Hvordan tjekker du støddæmperne?",
+    uk_q:"Як перевіряєш амортизатори?",
+    dk_a:"Skub <strong>kraftigt ned</strong> på skærmen over hjulet med hele din vægt. Slip — bilen skal <strong>gå op og stoppe</strong> hurtigt. Den må <strong>ikke hoppe</strong>. Hopper den mere end én gang = defekt støddæmper.",
+    uk_a:"Натисни <strong>сильно</strong> на крило над колесом всією вагою тіла. Відпусти — машина повинна <strong>підійнятися і зупинитися</strong>. Не повинна <strong>підстрибувати</strong>. Підстрибнула більше разу = несправний амортизатор.",
+    tip:"Tip: Tryk hårdt — bilen skal kun bevæge sig ÉN gang opad og stoppe. Enkelt."
+  },
+  {
+    tag:"📣 Horn", diff:"easy",
+    dk_q:"Hvad tjekker du på hornet?",
+    uk_q:"Що перевіряєш у клаксона?",
+    dk_a:"Hornet skal give en <strong>klar og konstant lyd</strong>.",
+    uk_a:"Клаксон повинен видавати <strong>чіткий і постійний звук</strong>.",
+    tip:null
+  },
+  {
+    tag:"💨 Udstødning", diff:"easy",
+    dk_q:"Hvad tjekker du på udstødningen?",
+    uk_q:"Що перевіряєш у вихлопній системі?",
+    dk_a:"Udstødningen skal sidde <strong>fast</strong> og være <strong>tæt</strong>. Ingen løse dele eller lækager.",
+    uk_a:"Вихлопна система повинна бути <strong>міцно закріплена</strong> і <strong>герметична</strong>. Без болтаючихся деталей і витоків.",
+    tip:null
+  },
+  {
+    tag:"⚙️ Motor", diff:"hard",
+    dk_q:"Hvad tjekker du på motoren?",
+    uk_q:"Що перевіряєш у двигуні?",
+    dk_a:"Motoren må <strong>ikke lave unødig røg eller støj</strong>. Der må <strong>ikke være olie udenfor</strong> — ingen synlig lækage på motoren eller pletter under bilen.",
+    uk_a:"Двигун не повинен давати <strong>зайвий дим або шум</strong>. Не повинно бути <strong>видимих витоків моторної оливи</strong> — плям під машиною чи слідів на двигуні.",
+    tip:"Tip: Se under bilen — oliepletter på asfalten = problem"
+  },
+  {
+    tag:"🧴 Væsker under motorhjelmen", diff:"hard",
+    dk_q:"Hvilke væskebeholdere skal du kunne udpege?",
+    uk_q:"Які ємності з рідиною повинен вміти вказати?",
+    dk_a:"Du skal kunne udpege og forklare alle <strong>5 beholdere</strong>:<br>• <strong>Motorolie</strong> — mellem min og max<br>• <strong>Bremsevæske</strong> — mellem min og max<br>• <strong>Servovæske</strong> — mellem min og max<br>• <strong>Kølervæske</strong> — nok til turen<br>• <strong>Sprinklervæske</strong> — nok til turen",
+    uk_a:"Потрібно вміти <strong>вказати і пояснити</strong> всі <strong>5 ємностей</strong>:<br>• <strong>Моторна олива</strong> — між мін і макс<br>• <strong>Гальмівна рідина</strong> — між мін і макс<br>• <strong>Рідина ГПК</strong> — між мін і макс<br>• <strong>Охолоджувальна рідина</strong> — достатньо<br>• <strong>Рідина омивача</strong> — достатньо",
+    tip:"Tip: Øv dig i at pege på dem i DIN bil inden prøven — placeringen varierer!"
+  },
+  {
+    tag:"🪟 Vinduesviskere & Vasker", diff:"easy",
+    dk_q:"Hvad tjekker du på vinduesviskere og vasker?",
+    uk_q:"Що перевіряєш у двірниках та омивачі?",
+    dk_a:"Viskerne skal holde ruden <strong>ren</strong>. Vaskeren skal <strong>sprøjte vand</strong> på ruden. Der skal være <strong>nok sprinklervæske</strong> til turen.",
+    uk_a:"Двірники повинні тримати скло <strong>чистим</strong>. Омивач повинен <strong>бризкати рідину</strong> на скло. Рідини повинно <strong>вистачати</strong> на поїздку.",
+    tip:null
+  }
+];
+
+// ═══════════════════════════════════════════════
+// QUIZ QUESTIONS
+// ═══════════════════════════════════════════════
+const allQuiz = [
+  // EASY
+  {diff:"easy",
+   dk:"Hvad skal bremsevæsken være?",uk:"Який рівень гальмівної рідини?",
+   opts:["Over max","Mellem min og max","Under min","Præcis på min"],
+   c:1,exp:"Bremsevæsken skal altid være mellem min og max. / Гальмівна рідина завжди між мін і макс."},
+  {diff:"easy",
+   dk:"Hvor langt frem oplyser fjernlysene?",uk:"На скільки метрів вперед світять дальні фари?",
+   opts:["30 meter","50 meter","100 meter","200 meter"],
+   c:2,exp:"Fjernlys oplyser 100 meter frem. Nærlys oplyser 30 meter. / Дальнє — 100 м. Ближнє — 30 м."},
+  {diff:"easy",
+   dk:"Hvad skal hornet give?",uk:"Що повинен видавати клаксон?",
+   opts:["En svag tone","En klar og konstant lyd","Intet — det er valgfrit","En diskontinuerlig lyd"],
+   c:1,exp:"Hornet skal give en klar og konstant lyd. / Клаксон — чіткий і постійний звук."},
+  {diff:"easy",
+   dk:"Hvad tjekker du på udstødningen?",uk:"Що перевіряєш у вихлопній системі?",
+   opts:["At den er ren","At den sidder fast og er tæt","At den er støjende","At den er ny"],
+   c:1,exp:"Udstødningen skal sidde fast og være tæt — ingen løse dele. / Вихлопна — міцна і герметична."},
+  {diff:"easy",
+   dk:"Hvilken farve skal positionslys og baglys kunne ses i?",uk:"На якій відстані видно габаритні ліхтарі?",
+   opts:["100 meter","150 meter","300 meter","500 meter"],
+   c:2,exp:"Positionslys (2 foran) og baglys (2 bagpå) skal ses på 300 meters afstand. / Видно на 300 м."},
+  {diff:"easy",
+   dk:"Hvad farve er nummerpladelysets lys?",uk:"Якого кольору підсвітка номерного знака?",
+   opts:["Gul","Rød","Blå","Hvid"],
+   c:3,exp:"Nummerpladelyset skal altid være hvidt. / Підсвітка номера — тільки біла."},
+  {diff:"easy",
+   dk:"Hvad tjekker du på vinduesviskerne?",uk:"Що перевіряєш у двірниках?",
+   opts:["At de er hurtige","At de holder ruden ren","At de er nye","At de er stille"],
+   c:1,exp:"Viskerne skal holde ruden ren og vaskeren skal sprøjte. / Двірники тримають скло чистим."},
+
+  // MEDIUM
+  {diff:"medium",
+   dk:"Hvor mange stoplygter skal bilen have?",uk:"Скільки стоп-сигналів повинно бути?",
+   opts:["1","2","3","4"],
+   c:2,exp:"Der skal være 3 stoplygter — de lyser stærkere end baglysene. / 3 стоп-сигнали — яскравіші за задні."},
+  {diff:"medium",
+   dk:"Hvad er minimum mønsterdybde på dæk?",uk:"Яка мінімальна глибина протектора шин?",
+   opts:["0,8 mm","1,6 mm","2,5 mm","3,0 mm"],
+   c:1,exp:"Minimum 1,6 mm mønster — ses ved slidindikatorerne. / Мінімум 1,6 мм — по індикаторах зносу."},
+  {diff:"medium",
+   dk:"Hvor mange blinklys skal bilen have?",uk:"Скільки поворотників повинно бути?",
+   opts:["4","5","6","8"],
+   c:2,exp:"Der skal være 6 blinklys i alt — alle 6 blinker ved havariblink. / 6 поворотників — всі 6 блимають при аварійці."},
+  {diff:"medium",
+   dk:"Hvad tjekker du ved havariblink?",uk:"Що перевіряєш при аварійній сигналізації?",
+   opts:["At 2 blinklys blinker","At alle 6 blinklys blinker samtidig","At bilen kører langsomt","At baglygtene lyser"],
+   c:1,exp:"Alle 6 blinklys skal blinke på SAMME tid. Du skal kunne udpege knappen. / Всі 6 блимають одночасно."},
+  {diff:"medium",
+   dk:"Hvilken frekvens blinker blinklysene med?",uk:"З якою частотою мигають поворотники?",
+   opts:["20–40 gange/min","30–60 gange/min","60–120 gange/min","100–200 gange/min"],
+   c:2,exp:"Blinklys blinker 60–120 gange i minuttet. / Поворотники мигають 60–120 разів на хвилину."},
+  {diff:"medium",
+   dk:"Hvad er de røde reflekser bagpå?",uk:"Якими повинні бути задні відбивачі?",
+   opts:["Trekantede og godkendte","Runde og ikke-godkendte","Godkendte og ikke trekantede","Firkantede og gule"],
+   c:2,exp:"2 røde reflekser bagpå — godkendte og IKKE trekantede. / 2 червоних відбивача — затверджені, не трикутні."},
+  {diff:"medium",
+   dk:"Hvad tjekker du på dækkene ud over mønsterdybde?",uk:"Що ще перевіряєш у шинах крім протектора?",
+   opts:["Kun farve","Samme type på alle 4 hjul, tryk, ingen skader","Kun tryk","Kun alder"],
+   c:1,exp:"Samme type dæk, korrekt tryk, ingen skader på dæk/fælge, retningsbestemte korrekt monteret. / Однаковий тип, тиск, без пошкоджень."},
+  {diff:"medium",
+   dk:"På hvilken afstand skal nummerplade kunne læses?",uk:"На якій відстані читається номерний знак?",
+   opts:["10 meter","20 meter","30 meter","50 meter"],
+   c:1,exp:"Nummerplade skal kunne læses på 20 meters afstand. / Номер читається на 20 метрів."},
+
+  // HARD
+  {diff:"hard",
+   dk:"Hvordan tjekker du vacuumforstærkede bremser?",uk:"Як перевіряєш вакуумний підсилювач гальм?",
+   opts:[
+     "Start motoren og tryk én gang",
+     "Pump pedalen 2–3 gange med slukket motor, start — pedalen skal synke",
+     "Tryk pedalen til bunds med motoren kørende",
+     "Tjek kun bremsevæsken"
+   ],
+   c:1,exp:"2–3 gange slukket motor → start → pedal synker = vacuumforstærker OK. / 2–3 рази без двигуна → запуск → педаль опускається = підсилювач ОК."},
+  {diff:"hard",
+   dk:"Hvad er nærlyset asymmetrisk?",uk:"Чому ближнє світло асиметричне?",
+   opts:[
+     "For at spare energi",
+     "Højre side lyser mere — ikke blænde modkørende, men oplyse vejkanten",
+     "Venstre side lyser mere",
+     "Begge sider lyser lige meget"
+   ],
+   c:1,exp:"Asymmetrisk = højre side lyser mere (vejkant/cyklister), venstre kortere (mod modkørende). / Асиметрія: правіше більше (узбіччя), лівіше менше (зустрічні)."},
+  {diff:"hard",
+   dk:"Hvad sker der hvis du skubber ned på skærmen og bilen hopper mere end én gang?",
+   uk:"Що означає, якщо машина підстрибує більше одного разу?",
+   opts:["Det er normalt","Støddæmperen er defekt","Dækkene er forkerte","Bilen er for tung"],
+   c:1,exp:"Hopper mere end én gang = defekt støddæmper. Den skal udskiftes. / Підстрибнула більше разу = несправний амортизатор."},
+  {diff:"hard",
+   dk:"Hvor mange procent nedad skal nærlyset lyse?",uk:"На скільки відсотків вниз опускається ближнє світло?",
+   opts:["0,5%","1%","2%","5%"],
+   c:1,exp:"Nærlyset lyser 1% nedad — ca. 1 cm pr. meter. Lyser 30 meter frem. / Ближнє — 1% вниз, ~1 см на метр. 30 метрів."},
+  {diff:"hard",
+   dk:"Hvilke 5 beholdere skal du udpege under motorhjelmen?",uk:"Які 5 ємностей вказати під капотом?",
+   opts:[
+     "Olie, benzin, vand, luft, batteri",
+     "Motorolie, bremsevæske, servovæske, kølervæske, sprinklervæske",
+     "Olie, køler, batteri, gas, brændstof",
+     "Bremsevæske, olie, benzin, vand, olie"
+   ],
+   c:1,exp:"De 5: motorolie, bremsevæske, servovæske, kølervæske, sprinklervæske. / П'ять: моторна олива, гальмівна, ГПК, охолоджувальна, омивач."},
+  {diff:"hard",
+   dk:"Hvad betyder det hvis bremsepedalen går helt i bund?",uk:"Що означає, якщо педаль гальма йде до самого дна?",
+   opts:[
+     "Det er normalt på ældre biler",
+     "Bremser er slidt — der er et problem med bremseanlægget",
+     "Vacuumforstærkeren virker godt",
+     "Dækkene er for bløde"
+   ],
+   c:1,exp:"Pedalen må MAX gå halvt i bund og skal føles fast. Går den helt ned = bremseproblem. / Педаль максимум до половини — якщо до кінця = проблема з гальмами."},
+  {diff:"hard",
+   dk:"Hvad er slidindikatoren på et dæk?",uk:"Що таке індикатор зносу шини?",
+   opts:[
+     "En streg på siden af dækket",
+     "En lille forhøjning i dækmønsteret — når mønster er på niveau = skift dæk",
+     "Et tal på dækket",
+     "En farveindikator på fælgen"
+   ],
+   c:1,exp:"Slidindikator = lille forhøjning i dækmønsteret. Niveau med den = under 1,6 mm = skift! / Індикатор зносу = виступаюча перемичка в канавці. На рівні з нею = міняй!"}
+];
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let mode='flash', diff='all';
+let filteredCards=[], cardIdx=0, flipped=false;
+let quizQ=[], quizIdx=0, qRight=0, qWrong=0, answered=false;
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+function filterCards(){
+  filteredCards = diff==='all' ? [...cards] : cards.filter(c=>c.diff===diff);
+  cardIdx = 0; flipped = false;
+}
+function filterQuiz(){
+  const pool = diff==='all' ? [...allQuiz] : allQuiz.filter(q=>q.diff===diff);
+  quizQ = pool.sort(()=>Math.random()-.5);
+}
+
+// ═══════════════════════════════════════════════
+// FLASHCARD
+// ═══════════════════════════════════════════════
+function renderCard(){
+  if(!filteredCards.length){ document.getElementById('flash-mode').innerHTML='<div class="empty-msg">Ingen kort med denne sværhed. Vælg en anden.</div>'; return; }
+  const c = filteredCards[cardIdx];
+  document.getElementById('f-tag').textContent = c.tag;
+  const dot = document.getElementById('f-dot');
+  dot.className = 'diff-dot ' + c.diff;
+  document.getElementById('f-dk').textContent = c.dk_q;
+  document.getElementById('b-dk').innerHTML = c.dk_a;
+  document.getElementById('b-uk').innerHTML = c.uk_a;
+  const tip = document.getElementById('b-tip');
+  if(c.tip){ tip.textContent=c.tip; tip.classList.remove('hidden'); }
+  else tip.classList.add('hidden');
+  // progress
+  const pct = ((cardIdx+1)/filteredCards.length)*100;
+  document.getElementById('pf').style.width = pct+'%';
+  document.getElementById('pl').textContent = `${cardIdx+1} / ${filteredCards.length}`;
+  // reset flip
+  flipped=false;
+  document.getElementById('cs').classList.remove('flipped');
+}
+
+function flipCard(){ flipped=!flipped; document.getElementById('cs').classList.toggle('flipped',flipped); }
+
+function nav(d){
+  if(!filteredCards.length) return;
+  cardIdx=(cardIdx+d+filteredCards.length)%filteredCards.length;
+  renderCard();
+}
+
+// ═══════════════════════════════════════════════
+// QUIZ
+// ═══════════════════════════════════════════════
+function startQuiz(){
+  filterQuiz();
+  quizIdx=0; qRight=0; qWrong=0; answered=false;
+  updateScore();
+  renderQ();
+}
+function restartQuiz(){ startQuiz(); }
+
+function updateScore(){
+  document.getElementById('qr').textContent=`✓ ${qRight}`;
+  document.getElementById('qw').textContent=`✗ ${qWrong}`;
+  document.getElementById('qt').textContent=`af ${quizQ.length}`;
+  const labels={all:'Alle',easy:'Let',medium:'Mellem',hard:'Svær'};
+  document.getElementById('qd').textContent=`Sværhed: ${labels[diff]}`;
+}
+
+function renderQ(){
+  if(quizIdx>=quizQ.length){
+    const pct=Math.round((qRight/quizQ.length)*100);
+    document.querySelector('.quiz-hdr').innerHTML=`
+      <h2>🎉 Quiz færdig!</h2>
+      <div class="sub">Rigtige: ${qRight} af ${quizQ.length} (${pct}%)</div>
+      <div class="uk-q">${pct>=80?'Fremragende resultat! 💪 Du er klar til prøven.':pct>=60?'Godt forsøg! Gennemgå kortene igen.':'Øv dig mere på kortene og prøv igen.'}</div>`;
+    document.getElementById('qopts').innerHTML='';
+    document.getElementById('qres').classList.remove('show');
+    document.getElementById('qnext').classList.add('hidden');
+    return;
+  }
+  const q=quizQ[quizIdx];
+  document.querySelector('.quiz-hdr').innerHTML=`
+    <h2>${q.dk}</h2>
+    <div class="sub">Spørgsmål ${quizIdx+1} af ${quizQ.length} · <span style="color:${q.diff==='easy'?'var(--green)':q.diff==='medium'?'var(--acc3)':'var(--red)'}">${q.diff==='easy'?'Let':q.diff==='medium'?'Mellem':'Svær'}</span></div>
+    <div class="uk-q">${q.uk}</div>`;
+  document.getElementById('qres').classList.remove('show','ok','fail');
+  document.getElementById('qnext').classList.add('hidden');
+  answered=false;
+  const letters=['A','B','C','D'];
+  const optsEl=document.getElementById('qopts');
+  optsEl.innerHTML='';
+  q.opts.forEach((o,i)=>{
+    const btn=document.createElement('button');
+    btn.className='opt';
+    btn.innerHTML=`<span class="opt-letter">${letters[i]}</span><span>${o}</span>`;
+    btn.onclick=()=>pick(i);
+    optsEl.appendChild(btn);
+  });
+}
+
+function pick(idx){
+  if(answered) return;
+  answered=true;
+  const q=quizQ[quizIdx];
+  document.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+  document.querySelectorAll('.opt')[q.c].classList.add('correct');
+  if(idx!==q.c){ document.querySelectorAll('.opt')[idx].classList.add('wrong'); qWrong++; }
+  else qRight++;
+  updateScore();
+  const res=document.getElementById('qres');
+  res.textContent = idx===q.c ? `✅ Rigtigt! ${q.exp}` : `❌ Forkert. ${q.exp}`;
+  res.className=`q-result show ${idx===q.c?'ok':'fail'}`;
+  document.getElementById('qnext').classList.remove('hidden');
+}
+
+function nextQuiz(){ quizIdx++; renderQ(); }
+
+// ═══════════════════════════════════════════════
+// ALL TOPICS
+// ═══════════════════════════════════════════════
+function renderAll(){
+  const pool = diff==='all' ? cards : cards.filter(c=>c.diff===diff);
+  const el=document.getElementById('tg');
+  if(!pool.length){ el.innerHTML='<div class="empty-msg">Ingen emner med denne sværhed.</div>'; return; }
+  el.innerHTML='';
+  pool.forEach(c=>{
+    const ci=cards.indexOf(c);
+    const div=document.createElement('div');
+    div.className='ti';
+    const icon=c.tag.split(' ')[0];
+    const name=c.tag.split(' ').slice(1).join(' ');
+    const dlab={easy:'Let',medium:'Mellem',hard:'Svær'}[c.diff];
+    div.innerHTML=`
+      <div class="ti-icon">${icon}</div>
+      <div class="ti-body">
+        <h3>${name}</h3>
+        <div class="dk-p">${c.dk_q}</div>
+        <div class="uk-p">${c.uk_q}</div>
+      </div>
+      <span class="ti-diff ${c.diff}">${dlab}</span>`;
+    div.onclick=()=>{ cardIdx=ci; setMode('flash'); };
+    el.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// MODE & DIFF
+// ═══════════════════════════════════════════════
+function setMode(m){
+  mode=m;
+  document.querySelectorAll('.mb').forEach((b,i)=>b.classList.toggle('active',['flash','quiz','all'][i]===m));
+  document.getElementById('flash-mode').classList.toggle('hidden',m!=='flash');
+  document.getElementById('quiz-mode').classList.toggle('hidden',m!=='quiz');
+  document.getElementById('all-mode').classList.toggle('hidden',m!=='all');
+  if(m==='flash'){ filterCards(); renderCard(); }
+  if(m==='quiz') startQuiz();
+  if(m==='all') renderAll();
+}
+
+function setDiff(d){
+  diff=d;
+  document.querySelectorAll('.db').forEach(b=>{
+    b.className='db';
+    if(b.textContent.toLowerCase().includes(d==='all'?'alle':d==='easy'?'let':d==='medium'?'mellem':'svær')){
+      b.classList.add(`active-${d}`);
+    }
+  });
+  if(mode==='flash'){ filterCards(); renderCard(); }
+  if(mode==='quiz') startQuiz();
+  if(mode==='all') renderAll();
+}
+
+// keyboard nav
+document.addEventListener('keydown',e=>{
+  if(mode!=='flash') return;
+  if(e.key==='ArrowRight') nav(1);
+  if(e.key==='ArrowLeft') nav(-1);
+  if(e.key===' '||e.key==='Enter'){ e.preventDefault(); flipCard(); }
+});
+
+// ── INIT ──
+filterCards();
+renderCard();
+</script>
+</body>
+</html>
